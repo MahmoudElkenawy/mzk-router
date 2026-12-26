@@ -1,0 +1,144 @@
+/* Foreground state and native capability binding. Router protocol and presentation stay replaceable. */
+(function (g) {
+'use strict';
+if(!g.NativeRouter||!g.RouterProtocol)return;
+const N=g.NativeRouter,P=g.RouterProtocol;
+const pending=new Map();let seq=0;
+function invoke(cmd,data={},timeout=32000){return new Promise((resolve,reject)=>{
+ const id=++seq;const timer=setTimeout(()=>{pending.delete(id);reject(new P.AppError('الخطوة طولت. شوف نتيجة الاختبار قبل ما تجرّب تاني.'));},timeout);
+ pending.set(id,{resolve,reject,timer});
+ try{N.invoke(id,cmd,JSON.stringify(data));}catch(_){clearTimeout(timer);pending.delete(id);reject(new P.AppError('الاتصال الداخلي بالتطبيق مكملش.'));}
+});}
+g.routerNativeReply=function(id,raw){
+ const job=pending.get(id);if(!job)return;pending.delete(id);clearTimeout(job.timer);
+ try {const data=JSON.parse(raw);if(data.error)job.reject(new P.AppError(data.error,!!data.auth));else job.resolve(data);}
+ catch(_){job.reject(new P.AppError('الرد الداخلي مش مفهوم.'));}
+};
+const wire={request:(op,query,post,permit)=>invoke('request',{op,query,post,permit}),approve:async(action,target,fields)=>(await invoke('approve',{action,target,fields},180000)).permit};
+const model={checked:false,router:null,certificate:'',diagnostics:[],clients:[],filter:null,usage:null,phoneIps:[],self:null,history:{},oui:new Map(),saved:false,selected:'devices',busy:false,foreground:true,lastPulse:0,lastUsage:0};
+const SAMPLE_MS=30000;
+let ouiLoad;
+function loadOui(){if(!ouiLoad)ouiLoad=fetch('oui-map.tsv.gz',{cache:'no-store'}).then(r=>r.ok?r.text():Promise.reject()).then(s=>{model.oui=P.parseOui(s);}).catch(()=>{});return ouiLoad;}
+function send(event,data={}){g.routerEvent?.(JSON.stringify({event,data}));}
+function show(message='',error=false){
+ const router=model.router,filter=model.filter;
+ const known=Object.fromEntries(model.clients.map(c=>[c.mac,c.name]));
+ const candidates=model.clients.filter(c=>c.active!==false&&model.phoneIps.includes(c.ip));
+ const clients=model.clients.map(c=>{
+  const phone=candidates.length===1&&candidates[0]===c;
+  const own=phone?ownProfile(model.self):null;
+  return {...c,...P.macRegistry(c.mac,model.oui),...own,phone};
+ });
+ const blocked=P.activeBlocks(filter).map(r=>({mac:r.mac,name:known[r.mac]||'',date:model.history[r.mac]?.index===r.index?model.history[r.mac].date:null}));
+ send('state',{message,error,checked:model.checked,signedIn:!!router?.valid,saved:model.saved,certificate:model.certificate,clients,blocked,
+  trace:router?.trace||model.diagnostics,mode:filter?.mode||'',filterEnabled:!!filter?.enabled,canEnable:P.canEnable(filter),
+  canBlock:!!filter?.enabled&&filter?.mode==='black',knownRules:filter?.rows.map(r=>r.mac)||[],
+  usage:{...model.usage,available:!!model.usage,rateKnown:false,estimates:[]}});
+}
+function clearSession(){model.router?.clear();model.filter=null;model.clients=[];model.usage=null;}
+function ownProfile(self){
+ if(!self||typeof self.model!=='string'||!self.model.trim())return null;
+ const isTv=self.uiMode===4,isPhone=!isTv&&!!self.telephony&&self.widthDp>0&&self.widthDp<600;
+ return {deviceIcon:isTv?'tv':isPhone?'phone':'android',deviceKind:isTv?'تلفزيون':isPhone?'موبايل':'جهاز Android',
+  model:self.model.trim().slice(0,100),modelSource:'Android نفسه',reason:'الموديل من نظام الجهاز اللي عليه التطبيق.'};
+}
+async function run(work,progress=true){
+ if(model.busy||!model.foreground)return;
+ model.busy=true;if(progress)send('busy');
+ try{const message=await work();show(message||'');}
+ catch(e){
+  if(e?.auth){clearSession();if(/شهادة|شبكة الواي فاي|واي فاي البيت/.test(e.message)){model.checked=false;model.certificate='';}}
+  const msg=e instanceof P.AppError?e.message:'الخطوة مكملتش. افتح «اختبر الاتصال» وشوف آخر خطوة رد عليها الراوتر.';
+  show(msg,!e?.cancel);
+ }finally{model.busy=false;}
+}
+function go(work,progress=true){void run(work,progress);}
+function current(){if(!model.router?.valid)throw new P.AppError('جلسة الراوتر انتهت. سجّل دخول تاني.',true);return model.router;}
+async function prune(){
+ if(model.filter?.mode!=='black')return;
+ const rows=Object.fromEntries(model.filter.rows.map(r=>[r.mac,r.index]));
+ let dirty=false;
+ for(const [mac,value] of Object.entries(model.history))if(rows[mac]!==value?.index){delete model.history[mac];dirty=true;}
+ if(dirty)await invoke('historyWrite',{history:model.history}).catch(()=>{});
+}
+async function check(){
+ const existing=model.router;
+ if(existing?.valid){
+  existing.mark('اختبار الاتصال','بدأ اختبار قراءة جديد.');await existing.probe();await existing.heartbeat();
+  const optional=async f=>{try{await f();}catch(e){if(e?.auth)throw e;}};
+  await optional(async()=>{model.clients=await existing.clients();});
+  await optional(async()=>{model.filter=await existing.filter();await prune();});
+  await optional(()=>existing.acl());await optional(async()=>{model.usage=await existing.usage();});
+  return 'اختبار الاتصال خلص. شوف نتيجة كل خطوة تحت.';
+ }
+ clearSession();model.router=null;model.checked=false;model.certificate='';model.diagnostics=[];model.self=null;model.phoneIps=[];
+ let conn;
+ try{conn=await invoke('open');}
+ catch(e){model.diagnostics=[{step:'اتصال HTTPS',result:e.message}];throw e;}
+ model.router=new P.Router(wire,conn.identity);await model.router.probe();
+ model.checked=true;model.certificate=conn.subject||'';model.phoneIps=Array.isArray(conn.ips)?conn.ips:[];model.self=conn.self||null;
+ model.saved=!!(await invoke('saved').catch(()=>null))?.saved;
+ return 'الراوتر رد. تقدر تسجّل دخول بباسورد صفحة الراوتر.';
+}
+async function login(typed,remember){
+ if(!model.checked||!model.router)throw new P.AppError('اختبر اتصال الراوتر الأول.');
+ let password=typed;
+ if(!password&&model.saved)password=(await invoke('credentialRead')).password;
+ if(!password)throw new P.AppError('اكتب باسورد صفحة الراوتر.');
+ let storeOk=true;
+ try{
+  await model.router.login(password);model.lastPulse=Date.now();model.lastUsage=0;
+  try{storeOk=!!(await invoke('credentialWrite',{password:remember?password:''})).savedOk;if(storeOk)model.saved=!!remember;}catch(_){storeOk=false;}
+ }finally{password=null;typed=null;}
+ const h=await invoke('historyRead').catch(()=>null);model.history=h&&h.history&&typeof h.history==='object'?h.history:{};
+ let devicesOk=true;
+ try{model.clients=await model.router.clients();}catch(e){if(e.auth)throw e;devicesOk=false;}
+ try{model.filter=await model.router.filter();await prune();}catch(e){if(e.auth)throw e;}
+ await loadOui();
+ if(!storeOk)return remember?'الدخول تم، بس الموبايل مقدرش يحفظ الباسورد بشكل مشفّر.':'الدخول تم، بس مقدرتش أتأكد إن الباسورد المحفوظ اتمسح.';
+ return devicesOk?'اتصلت براوتر البيت.':'الدخول تم، بس قائمة الأجهزة مردّتش. جرّب تحديث أو اختبر الاتصال.';
+}
+async function inventory(){const r=current();model.clients=await r.clients();model.filter=null;model.filter=await r.filter();await prune();}
+async function readUsage(){model.lastUsage=Date.now();model.usage=await current().usage();}
+async function block(mac){
+ const r=current();
+ try{model.filter=await r.block(mac);}
+ catch(e){if(!e.cancel)model.filter=null;throw e;}
+ const row=P.activeBlocks(model.filter).find(r=>r.mac===mac);model.history[mac]={index:row.index,date:Date.now()};
+ const saved=await invoke('historyWrite',{history:model.history}).catch(()=>null);
+ return saved?.ok?'الراوتر أكّد إضافة الجهاز للحظر.':'الراوتر أكّد الحظر، بس تاريخ الحظر متحفظش.';
+}
+async function unblock(mac){
+ const r=current(),rows=P.activeBlocks(model.filter).filter(r=>r.mac===mac);if(rows.length!==1)throw new P.AppError('الجهاز مش ظاهر في قراءة الفلتر. حدّث القائمة.');
+ try{model.filter=await r.unblock(rows[0]);}
+ catch(e){if(!e.cancel)model.filter=null;throw e;}
+ delete model.history[mac];await invoke('historyWrite',{history:model.history}).catch(()=>{});return 'الراوتر أكّد فك الحظر.';
+}
+const refreshUsage=()=>{
+ if(Date.now()-model.lastUsage>=SAMPLE_MS)go(readUsage);
+ else send('notice',{message:'استنى ٣٠ ثانية بين كل قراءة والتانية.'});
+};
+function touch(){try{N.inUse();}catch(_){}}
+let started=false;
+g.AppRouter={
+ ready(){
+  if(started)return;started=true;
+  const version=Number(location.pathname.split('/')[2]);N.ready(version);
+  show();void loadOui();try{N.update(version);}catch(_){}
+ },
+ check(){touch();go(check);},login(pw,remember){touch();go(()=>login(pw,remember));},
+ select(tab){model.selected=tab;touch();if(tab==='usage'&&model.router?.valid&&Date.now()-model.lastUsage>=SAMPLE_MS)go(readUsage);},
+ refresh(tab){touch();if(tab==='usage')refreshUsage();else if(['devices','blocked'].includes(tab))go(inventory);},
+ enable(){touch();go(async()=>{const r=current();try{model.filter=await r.enable();}catch(e){if(!e.cancel)model.filter=null;throw e;}return 'Blacklist الفاضية اشتغلت. اختار الجهاز اللي عايز تحظره.';});},
+ block(mac){touch();go(()=>block(mac));},unblock(mac){touch();go(()=>unblock(mac));}
+};
+g.routerForeground=function(active){model.foreground=active;if(active)tick();};
+function tick(){
+ if(!model.foreground||model.busy||!model.router?.verified)return;
+ if(!model.router.valid){go(()=>{current();},false);return;}
+ const now=Date.now();
+ if(now-model.lastPulse>=75000){model.lastPulse=now;go(()=>current().heartbeat(),false);}
+ else if(model.selected==='usage'&&now-model.lastUsage>=SAMPLE_MS)go(readUsage,false);
+}
+setInterval(tick,1000);
+})(globalThis);
