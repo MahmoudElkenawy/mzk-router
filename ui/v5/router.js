@@ -3,7 +3,13 @@
 'use strict';
 const FILTER='get_ipv4_mac_filter_info', SET='set_ipv4_mac_filter_info';
 const SESSION_END='جلسة الراوتر انتهت. سجّل دخول تاني.';
-const mac=v=>typeof v==='string'&&/^[a-f0-9]{2}([:-][a-f0-9]{2}){5}$/i.test(v.trim())?v.trim().replace(/-/g,':').toUpperCase():null;
+const sessionLoss=()=>new AppError(`${SESSION_END} الراوتر رجّع صفحة الدخول بدل البيانات، يعني الجلسة خلصت.`,true,false,{expired:true,sessionLoss:true});
+const mac=v=>{
+ if(typeof v!=='string')return null;
+ const raw=v.trim();
+ if(/^[a-f0-9]{12}$/i.test(raw))return raw.toUpperCase().match(/.{2}/g).join(':');
+ return /^[a-f0-9]{2}([:-][a-f0-9]{2}){5}$/i.test(raw)?raw.replace(/-/g,':').toUpperCase():null;
+};
 const flag=v=>['true','1','on','yes','enable','enabled'].includes(String(v).toLowerCase())?true:['false','0','off','no','disable','disabled'].includes(String(v).toLowerCase())?false:null;
 const sid=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{6,128}$/.test(v)?v:null;
 const isObj=v=>v&&typeof v==='object'&&!Array.isArray(v);
@@ -108,6 +114,10 @@ class Router {
    this.mark(step,`HTTP ${reply.status} · ${result}`);return v;
   } catch(err){
    if(err instanceof AppError){this.mark(step,`HTTP ${reply.status} · ${err.message}`);throw err;}
+   if(step!=='do_login'&&/^\s*</.test(reply.body)){
+    this.clear();this.mark(step,`HTTP ${reply.status} · صفحة دخول بدل البيانات`);
+    throw sessionLoss();
+   }
    this.mark(step,`HTTP ${reply.status} · شكل الرد مش متوقع (${reply.body.length} حرف)`);
    throw new AppError(`الرد في خطوة ${step} شكله مختلف. افتح «اختبر الاتصال».`);
   }
@@ -181,7 +191,7 @@ class Router {
   try{after=await this.ask(SET,{_:String(this.clock())},form,b=>{
    const hint=replyHint(b);summary=hint.text;
    if(summary)this.mark('MAC · كود الرد',summary);
-   if(!b.startsWith('{'))return null;
+   if(!b.startsWith('{')){if(/^\s*</.test(b)){this.clear();throw sessionLoss();}return null;}
    const data=JSON.parse(b);
    this.updateSession(data);
    if(!all(data).some(x=>Array.isArray(x.mac_filter_data)))return null;
@@ -204,9 +214,10 @@ class Router {
   return after;
  }
  async enable(){
-  const unchanged=async()=>{const f=await this.filter();if(!canEnable(f))throw new AppError('إعداد الفلتر اتغير أو فيه قواعد قديمة. مفيش تغيير اتبعت.');};
+  let mode=null;
+  const unchanged=async()=>{const f=await this.filter();if(!canEnable(f))throw new AppError('إعداد الفلتر اتغير أو فيه قواعد قديمة. مفيش تغيير اتبعت.');mode=f.mode;};
   await unchanged();
-  return this.change('enable',null,{action:'enable',ipv4_mac_filter_enable:'1',ipv4_mac_filter_mode:'black'},unchanged,f=>f.enabled&&f.mode==='black'&&!f.rows.length);
+  return this.change('enable',null,{action:'enable',ipv4_mac_filter_enable:'1',ipv4_mac_filter_mode:mode},unchanged,f=>f.enabled&&f.mode==='black'&&!f.rows.length);
  }
  async block(value,intent={}){
   const target=mac(value);if(!target)throw new AppError('عنوان MAC مش صحيح.');
