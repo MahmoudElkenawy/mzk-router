@@ -1,0 +1,13 @@
+{
+  "version": 3,
+  "bridgeVersion": 1,
+  "files": {
+    "index.html": "0917bba0c08cb107132f336546ea8147935594a0739e7395ef11accf5b00f7f4",
+    "ui.css": "22de0ca7d50f07b81349dd0e6bac90d566e4bb2db3e2cc930f0f9c83c068b4f8",
+    "ui.js": "cd9b2ef3a9dda65255a020b524efe13afb891a42a4ca4b2f1e3a1093caaa3c15",
+    "router.js": "178df0b83d588cd67e9ac051f9ba8174ec8d700f692c4cae87dc915dcc41045f",
+    "controller.js": "0dcd1192ed3013874a8ac23a9e30e42fe724df1651f148fdea16d80c36433146",
+    "oui-map.tsv.gz": "38120edcb40912880c8d4f66258b06c619449ee354a636e4f0b7303c7eff6c2c"
+  },
+  "signature": "DdtJ1TeUlyJUHYi7QHb7PpglQrE4rH78wNKE+l79QuHDPtHwuqDmiA3Yeg0Jb/nE8E1oW7hoxmOsElVlF5mJZDByNEyRq/wC2WTho8AxHUF3wD5XruWl3XM5FUooupbl6B5alGY3SkbbAk5F3ztWrtrkiD0G8cGXWdan/PASbYFwambMGfirhv7qr7SDH9grbjpBPvvg2OXkjOJb9c5SABRQDwSuJXU3Fpn642Cuy6y0Kc96FbMsUCbpXHLUGSRzUhQQwKzct0BMCI5wJleTc06ecG0lwiolev1cTna+ciP5+Qxx5K61fz5sdYYP7Rsm+LGan24TvxAAevUYTMGZ4lM66BkX4YsWAtIxlPG1JR56tckToQym8NK0IV5pR1cvIhKqFfixeyOyRV0z3EOz7wLt6u1q4njVTc4I3UKEO1ofPSTFwwCJ+tyBnfrKDb8//DrHWgwE1HixC7wjp4qXGG7ND8JlURmZ7B2WrTrWjH7XvpcWUXNNNODchNpld4Nk"
+}
