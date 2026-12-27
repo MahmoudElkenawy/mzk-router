@@ -1,13 +1,13 @@
 {
-  "version": 11,
-  "bridgeVersion": 5,
+  "version": 12,
+  "bridgeVersion": 6,
   "files": {
     "index.html": "b63c56928f2c25c33214d1e6c7ee37ae7121c1a126986612e93265ed1f8911ba",
     "ui.css": "7c7d6845e1b6b46d0ecad5f222e9acc4290b20dc6e706ed14b6b6aa5b6b603d2",
-    "ui.js": "04c82303fcf68d0e3d8a82a8ca2b0ea238432c9eff701d9b3c792d9f77753f24",
-    "router.js": "676b12a8a485e8837be7e6e6f986b8770ddf77a56acdd4ffc7057edb86125bc6",
-    "controller.js": "3c03b42d19e552072b81d391a233efc481c91b3fefadf760a36c82c484614f76",
+    "ui.js": "d01cf8632918514ab7a05019254e0be62850366e7a927fba7fb7005a0faf7aa2",
+    "router.js": "9a742623827ab843c2c0d7800e8024d4989523b09ffc120ae7aad0ad263a7eec",
+    "controller.js": "5f31c54a49b340b33bb759a0870fb2fb132ff1641423f34cdae7f16a926dec9f",
     "oui-map.tsv.gz": "38120edcb40912880c8d4f66258b06c619449ee354a636e4f0b7303c7eff6c2c"
   },
-  "signature": "n4d81nNGUqDzXW+GrRrShLWTAA9Q5eI31h5QvZxJt7Uz9t9Lkv2VjpfTcOAWnq0R5KmwB4i4FRr2npAWE3wT6MGyJbh1Kfc/Wq1qjkeou+BlAnZLgZCb9DYmcB7md1D3nykCS34n//SvI9EDrucEKv111D7iGe48haFu8lC0dajETkyPHZrDna4mEl+K0jshZGp+8H7lL1Mgm8SZEissZxp+txfB+bCCYfW3zsikzi9HazOF2IKSgB7VoEuN1XaGWb4+RvN/72Z/02BeG81lZ9H42B0mFegehxog2qX6FgTPbzeLxMFGbMhUVWoECxhvjpfinntuv6FBA3ET2nWIVvx53AVZXoLEEpa1yPTWehbs9XhgaLAXQ4iX1QvxKmIYmbr+m/3JOZvTibCQKLWaT0WgcQltd3K5JywRH9JxXr8sitAE3AF5WBYx7pHNiuVnt3UK4t7JL9gnQIiwKkB3rwMt76iP8PFmR98N5wS7AYpQjGQJ8+4705SOBAEe85OI"
+  "signature": "r2gc/86A4LUzb/kk9K8y/Jevhf1hyojFnWyoyR/9H3CY77+IvGJT/xy1m6lu686WZ54l84qksT1VG0uFosNasKKw4bCeKIsCMDA2v6iz1fceUE9Z23HWF25ngeqlXBtlQJk2DIyleay6gmg0oBRfltCSiiT2XcxTx9ywF3I1ZEPtGJ9smzrdC5U3Vh0nfxnEqwW/Ptdx1r95igdq6X7f61knRyGBKnVgHMrSccZG1njbsWztMfKKfRf54UfY6Yu4thnGg43zNWP9IGppUWlK9IxGtnF0yiMllAfXaya9RhgrtCw7dhPobZ11usj58FRFd+5yEJ47SZAJO9pG90t4HVHHwSiAHVDROx4JpLteEyNNKRA80PuCAXrpJ0p3EyODe5bvl9PLhTE0Ndqa1FlAUDhSJnMyYo1tOGnJRNsaQcVVA3aHrhBVFI4Mg/kiSx2XW8ilB0NkQSu9OJ694uD92FgY6t6KFdF8BCk0tce+svzq7yoLJILR+otFy7om2Eya"
 }
